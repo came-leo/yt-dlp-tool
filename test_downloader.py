@@ -1,6 +1,7 @@
+import os
 import unittest
 
-from downloader import creer_commande, selection_playlist_valide
+from downloader import creer_options_api, selection_playlist_valide
 
 
 class TestSelectionPlaylist(unittest.TestCase):
@@ -13,10 +14,9 @@ class TestSelectionPlaylist(unittest.TestCase):
 				self.assertFalse(selection_playlist_valide(selection))
 
 
-class TestCreationCommande(unittest.TestCase):
-	def test_construit_une_commande_video(self):
-		commande = creer_commande(
-			"https://example.com/video",
+class TestOptionsAPI(unittest.TestCase):
+	def test_construit_les_options_video(self):
+		options = creer_options_api(
 			"qualite",
 			1080,
 			"unique",
@@ -24,17 +24,22 @@ class TestCreationCommande(unittest.TestCase):
 			"downloads",
 		)
 
-		self.assertIn("--no-playlist", commande)
-		self.assertIn(
-			"bestvideo[height<=?1080]+bestaudio/"
-			"best[height<=?1080]/best",
-			commande,
+		self.assertTrue(options["noplaylist"])
+		self.assertEqual(
+			options["outtmpl"],
+			os.path.join(
+				"downloads",
+				"%(title).80s_%(height)sp.%(ext)s"
+			),
 		)
-		self.assertEqual(commande[-1], "https://example.com/video")
+		self.assertEqual(
+			options["format"],
+			"bestvideo[height<=?1080]+bestaudio/"
+			"best[height<=?1080]/best"
+		)
 
-	def test_construit_une_commande_audio(self):
-		commande = creer_commande(
-			"https://example.com/audio",
+	def test_construit_les_options_audio(self):
+		options = creer_options_api(
 			"mp3",
 			None,
 			"unique",
@@ -42,13 +47,17 @@ class TestCreationCommande(unittest.TestCase):
 			"downloads",
 		)
 
-		self.assertIn("-x", commande)
-		self.assertIn("--audio-format", commande)
-		self.assertIn("mp3", commande)
+		self.assertEqual(options["format"], "bestaudio/best")
+		self.assertEqual(
+			options["postprocessors"],
+			[{
+				"key": "FFmpegExtractAudio",
+				"preferredcodec": "mp3",
+			}],
+		)
 
 	def test_ajoute_la_selection_personnalisee(self):
-		commande = creer_commande(
-			"https://example.com/playlist",
+		options = creer_options_api(
 			"video",
 			None,
 			"custom",
@@ -56,9 +65,29 @@ class TestCreationCommande(unittest.TestCase):
 			"downloads",
 		)
 
-		self.assertIn("--yes-playlist", commande)
-		index = commande.index("--playlist-items")
-		self.assertEqual(commande[index + 1], "1, 2, 3-5")
+		self.assertEqual(options["playlist_items"], "1, 2, 3-5")
+		self.assertNotIn("noplaylist", options)
+
+	def test_ajoute_les_hooks_gui_seulement_si_fournis(self):
+		progress_hook = lambda _progression: None
+		post_hook = lambda _fichier: None
+
+		options = creer_options_api(
+			"video",
+			None,
+			"unique",
+			None,
+			"downloads",
+			progress_hook,
+			post_hook,
+		)
+
+		self.assertEqual(options["progress_hooks"], [progress_hook])
+		self.assertEqual(options["post_hooks"], [post_hook])
+		self.assertNotIn(
+			"progress_hooks",
+			creer_options_api("video", None, "unique", None, "downloads")
+		)
 
 
 if __name__ == "__main__":

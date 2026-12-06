@@ -7,7 +7,7 @@ $toolsDirectory = Join-Path $applicationDirectory "tools"
 
 Set-Location -LiteralPath $projectRoot
 
-$tools = @("yt-dlp.exe", "ffmpeg.exe", "ffprobe.exe")
+$tools = @("ffmpeg.exe", "ffprobe.exe")
 $toolPaths = @{}
 
 foreach ($tool in $tools) {
@@ -22,6 +22,11 @@ foreach ($tool in $tools) {
 }
 
 New-Item -ItemType Directory -Path $vendorDirectory -Force | Out-Null
+
+$vendorYtDlp = Join-Path $vendorDirectory "yt-dlp.exe"
+if (Test-Path -LiteralPath $vendorYtDlp) {
+	Remove-Item -LiteralPath $vendorYtDlp -Force
+}
 
 foreach ($tool in $tools) {
 	Copy-Item -LiteralPath $toolPaths[$tool] `
@@ -45,12 +50,21 @@ if ($LASTEXITCODE -ne 0) {
 
 New-Item -ItemType Directory -Path $toolsDirectory -Force | Out-Null
 
+$bundledYtDlp = Join-Path $toolsDirectory "yt-dlp.exe"
+if (Test-Path -LiteralPath $bundledYtDlp) {
+	Remove-Item -LiteralPath $bundledYtDlp -Force
+}
+
 foreach ($tool in $tools) {
 	Copy-Item -LiteralPath (Join-Path $vendorDirectory $tool) `
 		-Destination (Join-Path $toolsDirectory $tool) -Force
 }
 
-$ytDlpVersion = (& (Join-Path $vendorDirectory "yt-dlp.exe") --version).Trim()
+$ytDlpVersion = (& python -m yt_dlp --version).Trim()
+if ($LASTEXITCODE -ne 0) {
+	throw "Unable to determine the installed yt-dlp module version."
+}
+
 $ffmpegVersion = & (Join-Path $vendorDirectory "ffmpeg.exe") -version |
 	Select-Object -First 1
 $ffmpegSource = "https://ffmpeg.org/download.html"

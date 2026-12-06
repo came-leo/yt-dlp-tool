@@ -41,85 +41,16 @@ def selection_playlist_valide(selection):
 	return True
 
 
-def creer_commande(
-	url,
-	format_choisi,
-	qualite,
-	playlist,
-	selection,
-	dossier
-):
-	# Option de base
-	commande = [
-		chemin_executable("yt-dlp"),
-		"--ignore-config",
-		"--newline",
-		"--progress"
-	]
-
-	chemin_ffmpeg = chemin_executable("ffmpeg")
-	if os.path.isabs(chemin_ffmpeg) and os.path.isfile(chemin_ffmpeg):
-		commande.extend([
-			"--ffmpeg-location",
-			os.path.dirname(chemin_ffmpeg)
-		])
-
-	chemin_node = chemin_executable("node")
-	if os.path.isabs(chemin_node) and os.path.isfile(chemin_node):
-		commande.extend([
-			"--js-runtimes",
-			f"node:{chemin_node}"
-		])
-
-	# Choix du format
-	if format_choisi == "mp3":
-		commande.extend(["-x", "--audio-format", "mp3"])
-		modele = "%(title).80s.%(ext)s"
-	else:
-		limite = qualite if format_choisi == "qualite" else 720
-
-		format_video = (
-			f"bestvideo[height<=?{limite}]+bestaudio/"
-			f"best[height<=?{limite}]/best"
-		)
-
-		commande.extend([
-			"-f", format_video,
-			"--merge-output-format", "mp4",
-		])
-
-		modele = "%(title).80s_%(height)sp.%(ext)s"
-
-	# Gestion de la playlist
-	if playlist == "unique":
-		commande.append("--no-playlist")
-	elif playlist == "complete":
-		commande.append("--yes-playlist")
-	elif playlist == "custom":
-		commande.extend([
-			"--yes-playlist",
-			"--playlist-items", selection
-		])
-
-	# Dossier et nom des fichiers
-	commande.extend([
-		"-o", os.path.join(dossier, modele),
-		url
-	])
-
-	return commande
-
-
 def creer_options_api(
 	format_choisi,
 	qualite,
 	playlist,
 	selection,
 	dossier,
-	progress_hook,
-	post_hook,
+	progress_hook=None,
+	post_hook=None,
 ):
-	"""Prépare les options yt-dlp pour le téléchargement depuis l'interface."""
+	"""Prépare les options yt-dlp pour un téléchargement via l'API Python."""
 	options = {
 		"ignoreconfig": True,
 		"quiet": True,
@@ -130,9 +61,12 @@ def creer_options_api(
 			if format_choisi == "mp3"
 			else "%(title).80s_%(height)sp.%(ext)s",
 		),
-		"progress_hooks": [progress_hook],
-		"post_hooks": [post_hook],
 	}
+
+	if progress_hook is not None:
+		options["progress_hooks"] = [progress_hook]
+	if post_hook is not None:
+		options["post_hooks"] = [post_hook]
 
 	chemin_ffmpeg = chemin_executable("ffmpeg")
 	if os.path.isabs(chemin_ffmpeg) and os.path.isfile(chemin_ffmpeg):

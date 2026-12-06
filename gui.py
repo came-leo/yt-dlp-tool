@@ -18,7 +18,8 @@ from main import (
 	enregistrer_dossier,
 	enregistrer_qualite_defaut,
 	enregistrer_theme,
-	mettre_a_jour
+	mettre_a_jour,
+	mise_a_jour_pip_disponible
 )
 
 
@@ -721,6 +722,8 @@ class YtDlpToolApp:
 			sticky="w",
 			pady=(8, 0)
 		)
+		if not mise_a_jour_pip_disponible():
+			ligne_mise_a_jour.grid_remove()
 		self.creer_vue_historique()
 
 	def creer_vue_historique(self):
@@ -931,12 +934,20 @@ class YtDlpToolApp:
 	def executer_mise_a_jour(self):
 		try:
 			resultat = mettre_a_jour(attendre=False)
-			lignes = (
-				resultat.stdout + "\n" + resultat.stderr
-			).strip().splitlines()
-			message = lignes[-1] if lignes else "Mise à jour terminée."
-			if resultat.returncode != 0:
-				message = f"Échec de la mise à jour : {message}"
+			if resultat is None:
+				message = "Mise à jour disponible uniquement depuis Python."
+			else:
+				lignes = (
+					resultat.stdout + "\n" + resultat.stderr
+				).strip().splitlines()
+				message = lignes[-1] if lignes else "Mise à jour terminée."
+				if resultat.returncode != 0:
+					message = f"Échec de la mise à jour : {message}"
+				else:
+					message = (
+						"Mise à jour installée. Redémarrez l'application "
+						"pour l'utiliser."
+					)
 		except OSError as erreur:
 			message = f"Mise à jour impossible : {erreur}"
 

@@ -3,9 +3,9 @@ import os
 import sys
 from urllib.parse import urlparse, parse_qs
 import subprocess
+import yt_dlp
 from downloader import (
-	chemin_executable,
-	creer_commande,
+	creer_options_api,
 	selection_playlist_valide
 )
 
@@ -132,15 +132,26 @@ def enregistrer_qualite_defaut(qualite):
 	enregistrer_parametres(parametres)
 	return qualite
 
+def mise_a_jour_pip_disponible():
+	return not getattr(sys, "frozen", False)
+
+
 def mettre_a_jour(attendre=True):
+	if not mise_a_jour_pip_disponible():
+		return None
+
 	if attendre:
 		print("\n == MISE A JOUR DE YT-DLP ==\n")
 
 	try:
 		resultat = subprocess.run(
 			[
-				chemin_executable("yt-dlp"),
-				"-U"
+				sys.executable,
+				"-m",
+				"pip",
+				"install",
+				"--upgrade",
+				"yt-dlp"
 			],
 			capture_output=True,
 			text=True,
@@ -160,6 +171,8 @@ def mettre_a_jour(attendre=True):
 			print(resultat.stdout, end="")
 		if resultat.stderr:
 			print(resultat.stderr, end="")
+		if resultat.returncode == 0:
+			print("\nRedémarrez l'application pour utiliser cette version.")
 		input("\nAppuyez sur Entrée pour continuer...")
 
 	return resultat
@@ -177,7 +190,8 @@ def demander_url(dossier, url_partagee=None):
 		print(f"Téléchargement : {dossier}")
 		print()
 		print("c. Changer de destination")
-		print("u. Mise à jour yt-dlp")
+		if mise_a_jour_pip_disponible():
+			print("u. Mise à jour yt-dlp")
 		print("q. Quitter le programme")
 		print()
 
@@ -313,6 +327,29 @@ def demander_playlist():
 		print("Choix invalide.")
 
 
+def telecharger_avec_api(
+	url,
+	format_choisi,
+	qualite,
+	playlist,
+	selection,
+	dossier
+):
+	options = creer_options_api(
+		format_choisi,
+		qualite,
+		playlist,
+		selection,
+		dossier
+	)
+	options["quiet"] = False
+	options["no_warnings"] = False
+	options["progress_with_newline"] = True
+
+	with yt_dlp.YoutubeDL(options) as telechargeur:
+		return telechargeur.download([url])
+
+
 if __name__ == "__main__":
 	try:
 		dossier = charger_dossier()
@@ -338,7 +375,10 @@ if __name__ == "__main__":
 			if contient_playlist(url):
 				playlist, selection = demander_playlist()
 
-			commande = creer_commande(
+			print()
+			print("DÉMARRAGE DU TÉLÉCHARGEMENT")
+
+			code_retour = telecharger_avec_api(
 				url,
 				format_choisi,
 				qualite,
@@ -348,17 +388,12 @@ if __name__ == "__main__":
 			)
 
 			print()
-			print("DÉMARRAGE DU TÉLÉCHARGEMENT")
-
-			resultat = subprocess.run(commande)
-
-			print()
-			if resultat.returncode == 0:
+			if code_retour == 0:
 				print("Téléchargement terminé.")
 			else:
 				print(
 					f"Échec du téléchargement "
-					f"(code {resultat.returncode})."
+					f"(code {code_retour})."
 				)
 
 			input("\nAppuie sur Entrée pour continuer...")
